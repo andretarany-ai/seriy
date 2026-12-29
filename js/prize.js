@@ -4,9 +4,9 @@ import { play as snd, loop } from './audio.js';
 const A = new URL('../assets/', import.meta.url).href, gsap = window.gsap, TOUCH = matchMedia('(pointer: coarse)').matches;
 
 export async function load(progress) {
-  const gl = new T.GLTFLoader(); gl.setMeshoptDecoder(T.MeshoptDecoder); let n = 0; const tick = x => (progress(++n / 4), x);
-  const [jacket, hat, pants, hdr] = await Promise.all([...['jacket', 'hat9', 'pants12'].map(m => gl.loadAsync(`${A}models/${m}.glb`).then(g => tick(g.scene))), new T.HDRLoader().loadAsync(`${A}tex/brown_photostudio_02.hdr`).then(tick)]);
-  return new Show({ jacket, hat, pants }, hdr);
+  const gl = new T.GLTFLoader(); gl.setMeshoptDecoder(T.MeshoptDecoder); const got = {}, bytes = n => e => { got[n] = e.loaded; progress(Math.min(1, Object.values(got).reduce((a, b) => a + b, 0) / 2.38e6) * .9); };
+  const [jacket, hat, pants, hdr] = await Promise.all([...['jacket', 'hat9', 'pants12'].map(m => gl.loadAsync(`${A}models/${m}.glb`, bytes(m)).then(g => g.scene)), new T.HDRLoader().loadAsync(`${A}tex/brown_photostudio_02.hdr`, bytes('hdr'))]);
+  const g = new Show({ jacket, hat, pants }, hdr); await g.warm(); progress(1); return g;
 }
 
 // нить подогрева: змейка, посчитанная прямо в шейдере по координатам вещи
@@ -53,6 +53,11 @@ class Show {
     this.cam = new T.PerspectiveCamera(26, 1, .01, 30); this.it = {};
     for (const [n, w] of [['jacket', '.0052'], ['hat', '.012'], ['pants', '.0042']]) { const g = new T.Group(); m[n].traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; }); g.add(m[n]); g.visible = false; s.add(g); this.it[n] = { g, u: heatable(m[n], n, w) }; }
     this.v = { az: 0, el: 0, d: 4, x: 0, y: 0 }; this.t = 0;
+  }
+  // прогрев: собираем шейдеры и отправляем вещи в видеопамять заранее, на крошечном холсте
+  async warm() {
+    this.r.setSize(64, 64, false); this.cam.position.set(0, 0, 4); const all = Object.values(this.it); all.forEach(i => i.g.visible = true);
+    await this.r.compileAsync(this.s, this.cam); this.r.render(this.s, this.cam); all.forEach(i => i.g.visible = false);
   }
   size = () => { const w = innerWidth, h = innerHeight; this.a = w / h; this.cam.aspect = this.a; this.cam.updateProjectionMatrix(); this.r.setPixelRatio(Math.min(devicePixelRatio, TOUCH ? 2 : 2) * (this.q || 1)); this.r.setSize(w, h, false); const G = this.giant; if (G) { G.style.fontSize = '100px'; G.style.fontSize = 100 * w * .96 / G.firstChild.getBoundingClientRect().width * (new DOMMatrix(getComputedStyle(G).transform).a || 1) + 'px'; } };
   fit(w, h) { const t = Math.tan(this.cam.fov * Math.PI / 360); return Math.max(h / 2 / t, w / 2 / t / this.a); } // дистанция, чтобы вещь влезла

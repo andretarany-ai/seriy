@@ -14,15 +14,15 @@ const gsap = window.gsap;
 export async function load(progress) {
   const names = ['gun', 'hand', 'wooden_table_02', 'ammo_box', 'hanging_industrial_lamp', 'wooden_military_crate', 'Barrel_01'];
   const texes = ['concrete_floor_worn_001', 'concrete_wall_008', 'rubber_tiles'].flatMap(n => ['Diffuse', 'nor_gl', 'arm'].map(k => `${n}_${k}`)).concat('fabric_leather_01_nor_gl', 'knitted_fleece_nor_gl');
-  let done = 0; const total = names.length + texes.length + 1, tick = x => (progress(++done / total), x);
+  const got = {}, bytes = n => e => { got[n] = e.loaded; progress(Math.min(1, Object.values(got).reduce((a, b) => a + b, 0) / 3.44e6) * .9); }; // 3.44 МБ — всё, что качает тир
   const gl = new T.GLTFLoader(); gl.setMeshoptDecoder(T.MeshoptDecoder); const tl = new T.TextureLoader();
   const [models, tex, hdr] = await Promise.all([
-    Promise.all(names.map(n => gl.loadAsync(`${A}models/${n}.glb`).then(g => tick(g.scene)))),
-    Promise.all(texes.map(n => tl.loadAsync(`${A}tex/${n}.webp`).then(tick))),
-    new T.HDRLoader().loadAsync(`${A}tex/industrial_workshop_foundry.hdr`).then(tick),
+    Promise.all(names.map(n => gl.loadAsync(`${A}models/${n}.glb`, bytes(n)).then(g => g.scene))),
+    Promise.all(texes.map(n => tl.loadAsync(`${A}tex/${n}.webp`).then(x => (bytes(n)({ loaded: 27e3 }), x)))),
+    new T.HDRLoader().loadAsync(`${A}tex/industrial_workshop_foundry.hdr`, bytes('hdr')),
   ]);
   const m = Object.fromEntries(names.map((n, i) => [n, models[i]])), t = Object.fromEntries(texes.map((n, i) => [n, tex[i]]));
-  return new Range(m, t, hdr);
+  const g = new Range(m, t, hdr); await g.warm(); progress(1); return g;
 }
 
 const GRADE = {
@@ -266,13 +266,21 @@ class Range {
     this.r.setPixelRatio(this.dpr * this.q); this.r.setSize(w, h, false); this.comp.setPixelRatio(this.dpr * this.q); this.comp.setSize(w, h); this.bloom.setSize(w * this.dpr * this.q * .5, h * this.dpr * this.q * .5); this.grade.uniforms.uAsp.value = a;
   };
 
+  // прогрев за экраном загрузки: шейдеры собраны, текстуры и геометрия уже в видеопамяти, в игре ничего не дёргается
+  async warm() {
+    this.size(); const hid = []; this.s.traverse(o => { hid.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; });
+    try { this.r.setRenderTarget(this.comp.renderTarget1); const p = this.r.compileAsync(this.s, this.cam); this.r.setRenderTarget(null); await p; this.comp.render(.016); }
+    finally { for (const [o, v, f] of hid) { o.visible = v; o.frustumCulled = f; } }
+    await new Promise(r => setTimeout(r, 30)); this.comp.render(.016);
+  }
+
   /* ——— экран и управление ——— */
   mount(root) {
     this.root = root; root.replaceChildren(this.r.domElement); addEventListener('resize', this.size); this.size(); this.last = performance.now();
     const h = document.createElement('div'); h.className = 'hud'; h.innerHTML = `<div class="hits"><span>0</span><small>/${GOAL}</small></div><div class="time">60</div><div class="ammo">${'<b></b>'.repeat(MAG)}</div><div class="cross"><i></i></div>`; root.append(h);
     const [hits, time, ammo, cross] = h.children; const self = this;
     this.hud = { el: h, hit() { gsap.fromTo(cross.firstChild, { opacity: 1, scale: 1.7 }, { opacity: 0, scale: 1, duration: .32, overwrite: true }); gsap.fromTo(hits, { scale: 1.35, transformOrigin: '0 0' }, { scale: 1, duration: .25, overwrite: true }); }, draw() { hits.firstChild.textContent = self.hits; [...ammo.children].forEach((b, i) => b.classList.toggle('x', i >= self.ammo)); }, time() { const t = Math.ceil(self.left); if (t !== self.lt) { self.lt = t; time.textContent = t; time.classList.toggle('low', t <= 10); if (t <= 10 && t > 0) snd(t <= 3 ? 'beep' : 'key'); } } };
-    this.r.compile(this.s, this.cam); this.raf = requestAnimationFrame(this.frame);
+    this.raf = requestAnimationFrame(this.frame);
   }
   panel(html, label) { return new Promise(res => { const p = document.createElement('div'); p.className = 'panel ' + (html.mid ? 'mid' : ''); p.innerHTML = `<h2>${html.h || ''}</h2><p>${html.p || ''}</p>`; if (!html.h) p.firstChild.remove(); const b = document.createElement('button'); b.className = 'btn'; b.type = 'button'; b.textContent = label; p.append(b); this.root.append(p); this.pn = p; gsap.from(p.children, { y: 40, opacity: 0, duration: .5, stagger: .08, ease: 'back.out(2)' }); b.onclick = e => { e.stopPropagation(); snd('tap'); p.remove(); res(); }; }); }
   controls() {

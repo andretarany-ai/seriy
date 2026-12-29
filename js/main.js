@@ -46,7 +46,6 @@ async function nope() {
 /* ——— 2. стельки ——— */
 // DE 844198 «Elektrisch beheizte Einlegesohle» и DE 829638 — оба выданы в 1952 году
 async function insoles() {
-  preload.shooter().catch(() => {});
   await say({ text: 'Хорошо, тогда не будем медлить!', in: 'slide', bg: 'lemon', ink: 'tomato', wipe: 'slash', hold: 900 });
   await say({ text: 'Начнем с обычного вопроса.', in: 'roll', mask: true, bg: 'pink', ink: 'plum', wipe: 'left', hold: 900 });
   let win; const p = new Promise(r => win = r);
@@ -65,10 +64,23 @@ async function insoles() {
 function miss(note, b) { play('bad'); note.textContent = 'мимо, пробуй еще'; shake(b, 14); gsap.fromTo(note, { scale: 1.6 }, { scale: 1, duration: .4, ease: 'back.out(3)' }); }
 
 /* ——— 3 и 4. игры ——— */
+// всё тяжёлое скачивается и прогревается один раз, до первого экрана
 const preload = {
+  sv: 0, pv: 0,
   shooter() { return this.s ??= import('./shooter.js').then(m => m.load(v => this.sv = v)).catch(e => { this.s = null; throw e; }); },
   prize() { return this.p ??= import('./prize.js').then(m => m.load(v => this.pv = v)).catch(e => { this.p = null; throw e; }); },
 };
+async function boot(step) {
+  if (step > 5) return; const shoot = step < 3;
+  const jobs = () => Promise.all([shoot && preload.shooter(), preload.prize(), step < 4 && import('./platformer.js').then(m => m.load())]);
+  await loading(jobs, () => shoot ? preload.sv * .6 + preload.pv * .4 : preload.pv, { text: 'Готовим сюрприз', bg: 'plum', ink: 'pink', wipe: 'cut' });
+}
+// сцена уже готова; если телефон успел выгрузить графику (сайт долго был свёрнут), собираем её заново
+async function ready(k, o) {
+  const v = { shooter: 'sv', prize: 'pv' }[k], p = { shooter: 's', prize: 'p' }[k]; let g = await preload[p]?.catch(() => null);
+  if (g && !g.r.getContext().isContextLost()) return g;
+  g?.destroy(); preload[p] = null; preload[v] = 0; return loading(() => preload[k](), () => preload[v], o);
+}
 async function loading(job, val, o) {
   for (;;) {
     const l = loader(o), t = setInterval(() => l.set(Math.min(.97, val() || 0)), 120);
@@ -78,9 +90,10 @@ async function loading(job, val, o) {
 }
 async function range() {
   await say({ text: 'Давай тогда проверим твой аим?', in: 'slam', bg: 'tomato', ink: 'lemon', wipe: 'slash', hold: 1100 });
-  const g = await loading(() => preload.shooter(), () => preload.sv, { text: 'Заряжаем тир', bg: 'plum', ink: 'tomato', wipe: 'up' });
+  const g = await ready('shooter', { text: 'Заряжаем тир', bg: 'plum', ink: 'tomato', wipe: 'up' });
+  panel({ bg: 'plum', wipe: 'up' }); await wait(520);
   const root = $('#game'); root.hidden = false; g.mount(root); drop(.9); if (DEV) window.__dev.range = g;
-  await g.play(); preload.s = null; preload.prize().catch(() => {});
+  await g.play(); preload.s = null;
   await ask({ text: 'И тут ты хорош. Может, платформер будет тяжелее?', font: 's', in: 'slide', bg: 'pink', ink: 'blue', wipe: 'iris', buttons: ['Проверим'] });
   g.destroy(); root.hidden = true;
 }
@@ -93,7 +106,7 @@ async function jumper() {
 
 /* ——— 5. возраст ——— */
 async function age() {
-  preload.prize().catch(() => {}); await wait(500);
+  await wait(500);
   await say({ text: 'Ну, походу ты доказал, что достоин.', font: 's', in: 'weight', bg: 'plum', ink: 'ice', wipe: 'cut', hold: 1500 });
   let win; const p = new Promise(r => win = r);
   const f = document.createElement('form'), note = document.createElement('p'); f.className = 'askrow'; f.noValidate = true; note.className = 'note'; note.setAttribute('role', 'status');
@@ -108,7 +121,7 @@ async function age() {
 async function congrats() {
   const done = ask({ text: 'Поздравляем, вот твой приз!', in: 'slam', bg: 'blue', ink: 'lemon', wipe: 'iris', buttons: ['Забрать'], fill: .74 });
   play('fanfare'); party.show(8); await done; party.clear();
-  const show = await loading(() => preload.prize(), () => preload.pv, { text: 'Распаковываем', bg: 'lemon', ink: 'blue', wipe: 'up' });
+  const show = await ready('prize', { text: 'Распаковываем', bg: 'lemon', ink: 'blue', wipe: 'up' });
   const b = panel({ bg: 'blue', ink: 'lemon', wipe: 'slash' }); if (DEV) window.__dev.show = show; await show.play(b); show.destroy();
   setTimeout(() => play('joke'), 250);
   await say({ text: 'Шутка', tall: true, in: 'slam', bg: 'tomato', ink: 'lemon', wipe: 'cut', hold: 1500 });
@@ -161,6 +174,7 @@ const STEPS = [hello, insoles, range, jumper, age, congrats, final];
 (async () => {
   await Promise.all(['900 40px Unbounded', '900 40px Sofia'].flatMap(f => [document.fonts.load(f, 'Ж'), document.fonts.load(f, '1!')])).catch(() => {});
   let i = +(sessionStorage.getItem('step') || 0);
-  if (DEV) { const s = new URLSearchParams(location.search).get('step'); if (s != null) { i = +s; answers[0] = '1952'; answers[1] = '28'; } window.__dev = { party, STEPS }; }
+  if (DEV) { const s = new URLSearchParams(location.search).get('step'); if (s != null) { i = +s; answers[0] = '1952'; answers[1] = '28'; } window.__dev = { party, STEPS, preload }; }
+  await boot(i);
   for (; i < STEPS.length; i++) { keep(i); await STEPS[i](); }
 })();

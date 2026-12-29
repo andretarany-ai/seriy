@@ -47,8 +47,9 @@ function body(g, x, y, s, run) { // тельце 10×11, y — подошвы
   if (s.wall) R(C.red, 9, -11, 3, 3); else if (air) { R(C.red, -2, -12, 3, 3); R(C.red, 9, -12, 3, 3); } else { const m = [0, 1, 0, -1][k % 4] * (Math.abs(s.vx) > 12); R(C.red2, 3 + m * 3, -9, 3, 4); R(C.ink, 3 + m * 3, -5, 3, 1); }
 }
 
+let img; export async function load() { if (img) return; const i = new Image(); i.src = new URL('../assets/img/head.webp', import.meta.url).href; await i.decode(); img = i; }
 export async function create(root) {
-  const img = new Image(); img.src = new URL('../assets/img/head.webp', import.meta.url).href; await img.decode();
+  await load();
   const [head, hg] = mk(56, 85); hg.imageSmoothingEnabled = true; hg.imageSmoothingQuality = 'high'; hg.drawImage(img, 0, 0, 56, 85);
   const cv = document.createElement('canvas'), out = cv.getContext('2d', { alpha: false }), [lo, g] = mk(8, 8); root.replaceChildren(cv);
   const L = makeLevel(), [tiles, tg] = drawTiles(L), saws = {}, gift = drawGift(); for (const s of L.saws) saws[s.r] ??= sawFrames(s.r);
