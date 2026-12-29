@@ -93,6 +93,7 @@ const S = {
   zip(t) { for (let i = 0; i < 26; i++) noise(t + i * .016, { type: 'bandpass', f0: 1500 + i * 110, q: 5, peak: .15, d: .011 }); },
   heat(t) { tone(t, { type: 'sawtooth', f0: 55, f1: 110, a: .9, peak: .16, d: 1.5, lp: 700 }); tone(t, { type: 'triangle', f0: 220, f1: 660, a: 1.1, peak: .07, d: 1.2, wet: .5 }); for (let i = 0; i < 16; i++) noise(t + Math.random() * 1.9, { type: 'highpass', f0: 3800, peak: .07, d: .02 }); },
   wire(t) { for (let i = 0; i < 24; i++) noise(t + i * .06 + Math.random() * .03, { type: 'highpass', f0: 3200, peak: .09, d: .022, wet: .2 }); tone(t, { type: 'sawtooth', f0: 100, f1: 200, a: 1.1, peak: .08, d: .7, lp: 900 }); },
+  glug(t) { [0, .13, .25, .4].forEach((d, i) => { tone(t + d, { f0: 230 + i * 50, f1: 520 + i * 70, a: .02, peak: .3, d: .08 }); noise(t + d, { type: 'bandpass', f0: 700, f1: 1400, q: 4, peak: .1, d: .07 }); }); },
   joke(t) { [311, 294, 277].forEach((f, i) => tone(t + .3 + i * .3, { type: 'sawtooth', f0: f, f1: f * .97, a: .03, peak: .2, d: .26, lp: 1500, wet: .2 })); tone(t + 1.2, { type: 'sawtooth', f0: 262, f1: 205, a: .03, peak: .22, d: 1, lp: 1300, wet: .3 }); },
   boing(t) { tone(t, { type: 'triangle', f0: 170, f1: 720, peak: .3, d: .16 }); tone(t + .15, { type: 'triangle', f0: 720, f1: 260, peak: .22, d: .24 }); },
   party(t) { noise(t, { f0: 2600, f1: 300, peak: .6, d: .12, wet: .4 }); tone(t, { f0: 240, f1: 60, peak: .5, d: .12 }); for (let i = 0; i < 12; i++) noise(t + .12 + Math.random() * .7, { type: 'highpass', f0: 5200, peak: .035, d: .03 }); },
