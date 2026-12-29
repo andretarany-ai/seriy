@@ -1,7 +1,7 @@
 // Тир. Three.js, PBR-материалы, инстансинг, HDR-рендер с кинематографичной цветокоррекцией.
 import * as T from '../vendor/three.bundle.js';
 import { makeGripHand } from './hand.js';
-import { play as snd } from './audio.js';
+import { play as snd, loop } from './audio.js';
 
 export const GOAL = 25, TIME = 60, MAG = 8;
 const TOUCH = matchMedia('(pointer: coarse)').matches;
@@ -33,7 +33,7 @@ const GRADE = {
   float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233))+uT)*43758.5453);}
   void main(){vec2 d=v-.5;float r=dot(d,d);vec2 o=d*r*(.012+uHurt*.03);
     vec3 c=vec3(texture2D(tDiffuse,v+o).r,texture2D(tDiffuse,v).g,texture2D(tDiffuse,v-o).b);
-    c=aces(c*uExp*1.5);
+    c=clamp(c,0.,60.);c=aces(c*uExp*1.5);
     float l=dot(c,vec3(.2126,.7152,.0722));
     c+=mix(vec3(-.018,.012,.042),vec3(.045,.016,-.04),smoothstep(.08,.72,l))*(1.-l*.6); // тени в циан, света в янтарь
     c=mix(vec3(l),c,.98);c=mix(c,c*c*(3.-2.*c),.32);
@@ -108,7 +108,7 @@ class Range {
     const cg = new T.CylinderGeometry(.16, 1.45, 2.3, 28, 1, true); cg.translate(0, -1.15, 0);
     const cm = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, uniforms: { c: { value: new T.Color(0xffd9a6) }, t: { value: 0 } },
       vertexShader: 'varying vec2 v;varying float f;varying vec3 w;void main(){v=uv;vec4 p=modelMatrix*instanceMatrix*vec4(position,1.);w=p.xyz;vec3 n=normalize(mat3(modelMatrix*instanceMatrix)*normal);f=abs(dot(n,normalize(cameraPosition-p.xyz)));gl_Position=projectionMatrix*viewMatrix*p;}',
-      fragmentShader: 'varying vec2 v;varying float f;varying vec3 w;uniform vec3 c;uniform float t;void main(){float n=.8+.2*sin(w.x*3.+w.y*2.1+t*.35)*sin(w.z*2.3-t*.22);float a=pow(v.y,2.2)*pow(f,2.4)*n*.085;gl_FragColor=vec4(c*a,1.);}' });
+      fragmentShader: 'varying vec2 v;varying float f;varying vec3 w;uniform vec3 c;uniform float t;void main(){float n=.8+.2*sin(w.x*3.+w.y*2.1+t*.35)*sin(w.z*2.3-t*.22);float a=pow(clamp(v.y,0.,1.),2.2)*pow(clamp(f,0.,1.),2.4)*n*.085;gl_FragColor=vec4(c*a,1.);}' });
     const cones = this.cones = new T.InstancedMesh(cg, cm, at.length); at.forEach(([x, z], i) => { o.position.set(x, 2.5, z); o.rotation.set(0, 0, 0); o.scale.setScalar(1); o.updateMatrix(); cones.setMatrixAt(i, o.matrix); }); cones.frustumCulled = false; s.add(cones);
     // пыль в воздухе
     const n = TOUCH ? 220 : 480, pos = new Float32Array(n * 3); for (let i = 0; i < n; i++) pos.set([rnd(-2.6, 2.6), rnd(.3, 2.8), rnd(-14, -.6)], i * 3);
@@ -148,14 +148,14 @@ class Range {
   spawn() {
     const busy = new Set(this.tg.filter(t => t.on || t.up > .02).map(t => t.lane)); let free = this.tg.filter(t => !t.on && t.up < .01 && !busy.has(t.lane) && t !== this.lastT); if (!free.length) return;
     const near = this.hits < 5 ? free.filter(t => t.lane < 6) : free; if (near.length) free = near;
-    const t = this.lastT = free[Math.random() * free.length | 0]; Object.assign(t, { on: true, t: rnd(4.2, 5.6), fall: 0, up: .011, v: 0, move: this.hits > 6 && Math.random() < .4 ? rnd(.25, .5) : 0 }); t.g.rotation.set(0, 0, 0); t.g.visible = true; t.hole.visible = false; snd('servo');
+    const t = this.lastT = free[Math.random() * free.length | 0]; Object.assign(t, { on: true, t: rnd(4.2, 5.6), fall: 0, clk: 0, up: .011, v: 0, move: this.hits > 6 && Math.random() < .4 ? rnd(.25, .5) : 0 }); t.g.rotation.set(0, 0, 0); t.g.visible = true; t.hole.visible = false; snd('servo');
   }
   tickTargets(dt) {
     if (this.state === 'play') { const n = this.tg.filter(t => t.on).length; this.cool -= dt; if (n < 3 && this.cool < 0) { this.spawn(); this.cool = n < 1 ? .12 : .32; } }
     for (const t of this.tg) {
       if (!t.g.visible) continue;
       if (t.on) { t.t -= dt; t.v += ((1 - t.up) * 260 - t.v * 21) * dt; t.up += t.v * dt; if (t.t < 0 || this.state === 'over') t.on = false; t.ph += dt * 1.7; t.root.position.x = t.x0 + Math.sin(t.ph) * t.move * Math.min(1, t.up); }
-      else if (t.fall) { t.fall += dt; t.g.rotation.x = -Math.min(1.5, t.fall * t.fall * 34); if (t.fall > .34) t.up = damp(t.up, 0, 14, dt); }
+      else if (t.fall) { t.fall += dt; t.g.rotation.x = -Math.min(1.5, t.fall * t.fall * 34); if (t.fall > .22 && !t.clk) { t.clk = 1; snd('clank'); } if (t.fall > .34) t.up = damp(t.up, 0, 14, dt); }
       else t.up = damp(t.up, 0, 11, dt);
       t.g.position.y = -1.3 * (1 - t.up); if (!t.on && t.up < .01) { t.up = 0; t.g.visible = false; }
     }
@@ -223,7 +223,7 @@ class Range {
       if (this.hits >= GOAL) this.finish(true);
     } else {
       this.rc.set(o, d); this.rc.far = 40; const h = this.rc.intersectObjects(this.solid, false)[0];
-      if (h) { const n = h.face.normal.clone(); if (h.instanceId == null) n.transformDirection(h.object.matrixWorld); else n.set(0, 0, 1); const q = this.o; q.position.copy(h.point).addScaledVector(n, .004); q.quaternion.setFromUnitVectors(V(0, 0, 1), n); q.scale.setScalar(rnd(.8, 1.3)); q.updateMatrix(); this.holes.setMatrixAt(this.hn++ % 41, q.matrix); this.holes.instanceMatrix.needsUpdate = true; this.burst(h.point, 9, n, false); this.puff(h.point, n.multiplyScalar(.5), 1.1); }
+      if (h) { snd('ricochet'); const n = h.face.normal.clone(); if (h.instanceId == null) n.transformDirection(h.object.matrixWorld); else n.set(0, 0, 1); const q = this.o; q.position.copy(h.point).addScaledVector(n, .004); q.quaternion.setFromUnitVectors(V(0, 0, 1), n); q.scale.setScalar(rnd(.8, 1.3)); q.updateMatrix(); this.holes.setMatrixAt(this.hn++ % 41, q.matrix); this.holes.instanceMatrix.needsUpdate = true; this.burst(h.point, 9, n, false); this.puff(h.point, n.multiplyScalar(.5), 1.1); }
     }
     this.hud.draw(); if (!this.ammo && this.state === 'play') setTimeout(() => this.startReload(), 160);
   }
@@ -257,7 +257,9 @@ class Range {
   }
   tune(raw) { // если устройство не тянет — мягко снижаем качество, а не кадры
     if (raw > .5) return; this.acc = (this.acc || 0) + raw; this.fn = (this.fn || 0) + 1; if (this.acc < 1.4) return; const ms = this.acc / this.fn * 1000; this.acc = this.fn = 0;
-    if (ms > 21 && this.q > .5) { this.q = Math.max(.5, this.q * .82); if (this.q < .7 && this.bloom.enabled) this.bloom.enabled = false; this.size(); } else if (ms < 13 && this.q < 1 && (this.upd || 0) < 3) { this.upd = (this.upd || 0) + 1; this.q = Math.min(1, this.q * 1.1); this.size(); }
+    if (this.was) { const w = this.was; this.was = 0; if (ms > w.ms * .9) { this.q = w.q; this.bloom.enabled = true; this.fixed = 1; this.size(); return; } } // не помогло — значит, частоту держит система (режим энергосбережения), возвращаем качество
+    if (this.fixed && ms < 45) return;
+    if (ms > 21 && this.q > .5) { this.was = this.fixed ? 0 : { ms, q: this.q }; this.q = Math.max(.5, this.q * .8); if (this.q < .6) this.bloom.enabled = false; this.size(); } else if (ms < 13 && this.q < 1 && (this.upd || 0) < 3) { this.upd = (this.upd || 0) + 1; this.q = Math.min(1, this.q * 1.1); this.size(); }
   }
   size = () => {
     const w = innerWidth, h = innerHeight, a = w / h; this.port = a < .8; this.cam.aspect = a; this.cam.fov = clamp(2 * Math.atan(Math.tan(T.MathUtils.degToRad(17)) / a) * 57.3, 42, 64); this.cam.updateProjectionMatrix();
@@ -269,7 +271,7 @@ class Range {
     this.root = root; root.replaceChildren(this.r.domElement); addEventListener('resize', this.size); this.size(); this.last = performance.now();
     const h = document.createElement('div'); h.className = 'hud'; h.innerHTML = `<div class="hits"><span>0</span><small>/${GOAL}</small></div><div class="time">60</div><div class="ammo">${'<b></b>'.repeat(MAG)}</div><div class="cross"><i></i></div>`; root.append(h);
     const [hits, time, ammo, cross] = h.children; const self = this;
-    this.hud = { el: h, hit() { gsap.fromTo(cross.firstChild, { opacity: 1, scale: 1.7 }, { opacity: 0, scale: 1, duration: .32, overwrite: true }); gsap.fromTo(hits, { scale: 1.35, transformOrigin: '0 0' }, { scale: 1, duration: .25, overwrite: true }); }, draw() { hits.firstChild.textContent = self.hits; [...ammo.children].forEach((b, i) => b.classList.toggle('x', i >= self.ammo)); }, time() { const t = Math.ceil(self.left); if (t !== self.lt) { self.lt = t; time.textContent = t; time.classList.toggle('low', t <= 10); if (t <= 5 && t > 0) snd('tick'); } } };
+    this.hud = { el: h, hit() { gsap.fromTo(cross.firstChild, { opacity: 1, scale: 1.7 }, { opacity: 0, scale: 1, duration: .32, overwrite: true }); gsap.fromTo(hits, { scale: 1.35, transformOrigin: '0 0' }, { scale: 1, duration: .25, overwrite: true }); }, draw() { hits.firstChild.textContent = self.hits; [...ammo.children].forEach((b, i) => b.classList.toggle('x', i >= self.ammo)); }, time() { const t = Math.ceil(self.left); if (t !== self.lt) { self.lt = t; time.textContent = t; time.classList.toggle('low', t <= 10); if (t <= 10 && t > 0) snd(t <= 3 ? 'beep' : 'key'); } } };
     this.r.compile(this.s, this.cam); this.raf = requestAnimationFrame(this.frame);
   }
   panel(html, label) { return new Promise(res => { const p = document.createElement('div'); p.className = 'panel ' + (html.mid ? 'mid' : ''); p.innerHTML = `<h2>${html.h || ''}</h2><p>${html.p || ''}</p>`; if (!html.h) p.firstChild.remove(); const b = document.createElement('button'); b.className = 'btn'; b.type = 'button'; b.textContent = label; p.append(b); this.root.append(p); this.pn = p; gsap.from(p.children, { y: 40, opacity: 0, duration: .5, stagger: .08, ease: 'back.out(2)' }); b.onclick = e => { e.stopPropagation(); snd('tap'); p.remove(); res(); }; }); }
@@ -298,7 +300,7 @@ class Range {
     const q0 = c.quaternion.clone(), p0 = c.position.clone(), q1 = new T.Quaternion().setFromEuler(new T.Euler(-.02, 0, 0, 'YXZ')), p1 = V(0, 1.56, -.18);
     // рука приходит снизу, берёт пистолет — и он уходит в прицел
     this.hand.visible = true; const hp = this.hand.position.clone(); const h = { t: 0 };
-    await gsap.to(h, { t: 1, duration: .55, ease: 'power3.out', onUpdate: () => this.hand.position.set(hp.x - (1 - h.t) * .55, hp.y, hp.z + (1 - h.t) * .02) }); snd('empty');
+    await gsap.to(h, { t: 1, duration: .55, ease: 'power3.out', onUpdate: () => this.hand.position.set(hp.x - (1 - h.t) * .55, hp.y, hp.z + (1 - h.t) * .02) }); snd('grab');
     const wp = g.position.clone(), wq = g.quaternion.clone(); const s = { t: 0 }; this.cam.updateMatrixWorld();
     await gsap.to(s, { t: 1, duration: 1.15, ease: 'power2.inOut', onUpdate: () => {
       const t = s.t; c.position.lerpVectors(p0, p1, t); c.quaternion.slerpQuaternions(q0, q1, t); c.updateMatrixWorld();
@@ -307,9 +309,9 @@ class Range {
     } });
     c.add(g); this.armed = true; this.yaw = 0; this.pitch = -.02; this.look();
   }
-  async count() { const c = document.createElement('div'); c.className = 'count'; this.hud.el.append(c); for (const n of [3, 2, 1]) { c.textContent = n; snd('tap'); gsap.fromTo(c, { scale: 1.8, opacity: 0 }, { scale: 1, opacity: 1, duration: .25, ease: 'power3.out' }); await new Promise(r => setTimeout(r, 620)); } c.remove(); snd('check'); }
+  async count() { const c = document.createElement('div'); c.className = 'count'; this.hud.el.append(c); for (const n of [3, 2, 1]) { c.textContent = n; snd('beep'); gsap.fromTo(c, { scale: 1.8, opacity: 0 }, { scale: 1, opacity: 1, duration: .25, ease: 'power3.out' }); await new Promise(r => setTimeout(r, 620)); } c.remove(); snd('go'); }
   async play() {
-    this.ctl = this.controls(); let first = true, need = GOAL;
+    this.hum = loop('range'); this.ctl = this.controls(); let first = true, need = GOAL;
     for (;;) {
       const how = TOUCH ? 'Веди пальцем по экрану, чтобы целиться. Стреляй красной кнопкой.' : 'Целься мышкой, стреляй левой кнопкой. R — перезарядка.';
       if (first) await this.panel({ p: `${GOAL} попаданий за минуту. ${how}` }, 'Старт');
@@ -321,8 +323,9 @@ class Range {
     }
     document.exitPointerLock?.(); await new Promise(r => setTimeout(r, 1100)); this.hud.el.classList.remove('on');
   }
-  finish(win) { if (this.state !== 'play') return; this.state = 'over'; if (win) setTimeout(() => snd('good'), 250); this.end(win); }
+  finish(win) { if (this.state !== 'play') return; this.state = 'over'; if (win) setTimeout(() => snd('good'), 250); else snd('fail'); this.end(win); }
   destroy() {
+    this.hum?.stop();
     cancelAnimationFrame(this.raf); this.off?.forEach(f => f()); removeEventListener('resize', this.size); this.root?.replaceChildren();
     this.s.traverse(o => { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) { for (const k in m) if (m[k]?.isTexture) m[k].dispose(); m.dispose(); } }); this.comp.dispose?.(); this.r.dispose(); this.r.forceContextLoss();
   }

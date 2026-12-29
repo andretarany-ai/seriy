@@ -1,6 +1,6 @@
 // «Приз»: куртка, шапка и штаны с внутренним подогревом.
 import * as T from '../vendor/three.bundle.js';
-import { play as snd } from './audio.js';
+import { play as snd, loop } from './audio.js';
 const A = new URL('../assets/', import.meta.url).href, gsap = window.gsap, TOUCH = matchMedia('(pointer: coarse)').matches;
 
 export async function load(progress) {
@@ -11,8 +11,8 @@ export async function load(progress) {
 
 // нить подогрева: змейка, посчитанная прямо в шейдере по координатам вещи
 const HEAT = {
-  jacket: `float torso=serp(vec2(p.x,p.y),.2,-.33,.27,.062);vec2 q=vec2(abs(p.x)-.27,p.y-.27);float a=.62;q=vec2(q.x*cos(a)-q.y*sin(a),q.x*sin(a)+q.y*cos(a));float arm=serp(vec2(q.y,q.x),.045,.05,.6,.055);d=abs(p.x)<.245?torso:min(torso,arm);ord=abs(p.x)<.245?(p.y+.36)/.66:.4+q.x*.9;`,
-  hat: `float an=atan(p.x,p.z);float y=p.y+.12*sin(an*9.);d=abs(fract(y/.13)-.5)*.13;d=p.y<-.36?1.:d;d=p.y>.3?1.:d;ord=(p.y+.4)/.75;`,
+  jacket: `float torso=serp(vec2(p.x,p.y),.2,-.33,.27,.062);vec2 q=vec2(abs(p.x)-.27,p.y-.27);float a=.62;q=vec2(q.x*cos(a)-q.y*sin(a),q.x*sin(a)+q.y*cos(a));float arm=serp(vec2(q.y,q.x),.045,.05,.6,.055);d=min(torso,arm);ord=abs(p.x)<.245?(p.y+.36)/.66:.4+q.x*.9;`,
+  hat: `float an=atan(p.x,p.z);float y=p.y+.035*sin(an*10.);float i=clamp(floor((y+.36)/.13+.5),0.,5.);d=abs(y+.36-i*.13);ord=(p.y+.45)/.95;`,
   pants: `float cx=.075+(.42-p.y)*.115;d=serp(vec2(abs(p.x)-cx,p.y),.052,-.4,.4,.052);ord=(p.y+.42)/.86;`,
 };
 function heatable(root, kind, wire) {
@@ -29,8 +29,8 @@ function heatable(root, kind, wire) {
         Object.assign(s.uniforms, u);
         s.vertexShader = 'varying vec3 vH;uniform mat4 uInv;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvH=(uInv*modelMatrix*vec4(transformed,1.)).xyz;');
         s.fragmentShader = `varying vec3 vH;uniform float uHeat,uTime,uPulse;
-        float serp(vec2 p,float w,float y0,float y1,float s){float r=(p.y-y0)/s;float i=floor(r);float cy=y0+(i+.5)*s;float dx=max(abs(p.x)-w,0.);float a=length(vec2(dx,p.y-cy));
-          float side=mod(i,2.)<.5?1.:-1.;float up=length(vec2(p.x-side*w,0.));float dn=length(vec2(p.x+side*w,0.));float b=p.y>cy?up:dn;b=max(b,0.);return (p.y<y0||p.y>y1)?1.:min(a,b);}
+        float serp(vec2 p,float w,float y0,float y1,float s){float N=floor((y1-y0)/s+.001);float i=clamp(floor((p.y-y0)/s),0.,N-1.);float cy=y0+(i+.5)*s;float dx=max(abs(p.x)-w,0.);float a=length(vec2(dx,p.y-cy));
+          float side=mod(i,2.)<.5?1.:-1.;float up=length(vec2(p.x-side*w,0.));float dn=length(vec2(p.x+side*w,0.));float b=p.y>cy?up:dn;b=max(b,0.);if((p.y>cy&&i>N-1.5)||(p.y<cy&&i<.5))b=1.;return min(a,b);}
         ` + s.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
           {vec3 p=vH;float d=1.,ord=0.;${HEAT[kind]}
           float on=smoothstep(0.,.16,uHeat*1.25-ord);float fl=.72+.28*sin(ord*26.-uTime*5.);
@@ -63,7 +63,7 @@ class Show {
     for (const k in this.it) { const i = this.it[k]; if (!i.g.visible) continue; i.u.uTime.value = this.t; i.u.uPulse.value = Math.sin(this.t * 4) * .5 + .5; i.g.updateMatrixWorld(); i.u.uInv.value.copy(i.g.matrixWorld).invert(); }
     this.r.render(this.s, this.cam);
   };
-  async play(b) {
+  async play(b) { this.hum = loop('heat', 0);
     this.el = document.createElement('div'); this.el.className = 'show'; b.append(this.el); this.back = document.createElement('div'); this.el.append(this.back, this.r.domElement); this.r.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%'; this.capEl = document.createElement('div'); this.capEl.className = 'cap'; this.el.append(this.capEl);
     addEventListener('resize', this.size); this.size(); this.last = performance.now(); this.raf = requestAnimationFrame(this.frame);
     await this.item('jacket', { bg: 'blue', ink: 'lemon', word: 'Куртка', h: 'Куртка с внутренним подогревом', p: 'Греет спину, грудь и рукава', w: 1.95, hh: 1.35, macro: [[-.6, .12, 1.0, .08, .1], [.5, .2, .85, -.08, -.08]] });
@@ -73,29 +73,29 @@ class Show {
   }
   paint(o, many) {
     this.el.style.setProperty('--bg', `var(--${o.bg})`); this.el.style.setProperty('--ink', `var(--${o.ink})`);
-    const old = this.back, n = this.back = document.createElement('div'); n.style.cssText = `position:absolute;inset:0;background:var(--${o.bg});color:var(--${o.ink});overflow:hidden`; n.innerHTML = '<div class="giant"><span></span></div>'; n.querySelector('span').textContent = o.word; old.after(n); this.giant = n.firstChild; this.size(); requestAnimationFrame(this.size);
+    const old = this.back, n = this.back = document.createElement('div'); n.style.cssText = `position:absolute;inset:0;background:var(--${o.bg});color:var(--${o.ink});overflow:hidden`; n.innerHTML = '<div class="giant"><span></span></div>'; n.querySelector('span').textContent = o.word; snd('swipe'); old.after(n); this.giant = n.firstChild; this.size(); requestAnimationFrame(this.size);
     gsap.fromTo(n, { clipPath: 'inset(100% 0 0 0)' }, { clipPath: 'inset(0% 0 0 0)', duration: .55, ease: 'expo.inOut', onComplete: () => old.remove() });
     gsap.fromTo(this.giant, { scaleY: 3, yPercent: 60 }, { scaleY: innerWidth < innerHeight ? 2.6 : 1.3, yPercent: 0, duration: 1.1, delay: .15, ease: 'expo.out' });
   }
-  caption(h, p) { const c = this.capEl; c.innerHTML = '<h2><span></span></h2><p><span></span></p>'; c.children[0].firstChild.textContent = h; c.children[1].firstChild.textContent = p; gsap.fromTo(c.children, { y: 70, opacity: 0, skewY: 4 }, { y: 0, opacity: 1, skewY: 0, duration: .6, ease: 'expo.out', stagger: .12 }); }
+  caption(h, p) { snd('pop'); const c = this.capEl; c.innerHTML = '<h2><span></span></h2><p><span></span></p>'; c.children[0].firstChild.textContent = h; c.children[1].firstChild.textContent = p; gsap.fromTo(c.children, { y: 70, opacity: 0, skewY: 4 }, { y: 0, opacity: 1, skewY: 0, duration: .6, ease: 'expo.out', stagger: .12 }); }
   async item(k, o) {
     const it = this.it[k], v = this.v, port = this.a < 1, D = this.fit(o.w * (port ? 1.02 : 1.15), o.hh * (port ? 1 : 1.12)), cy = port ? -.04 : -.09 * o.hh; for (const n in this.it) if (n !== k) gsap.to(this.it[n].g.scale, { x: .001, y: .001, z: .001, duration: .3, ease: 'back.in(2)', onComplete: () => this.it[n].g.visible = false });
-    await new Promise(r => setTimeout(r, 250)); this.paint(o); snd('whoosh'); it.g.visible = true; it.g.rotation.set(0, 0, 0); it.u.uHeat.value = 0; this.capEl.replaceChildren(); it.g.scale.setScalar(1);
+    await new Promise(r => setTimeout(r, 250)); this.paint(o); snd('spin'); it.g.visible = true; it.g.rotation.set(0, 0, 0); it.u.uHeat.value = 0; this.capEl.replaceChildren(); it.g.scale.setScalar(1);
     const [m1, m2] = o.macro.map(m => port ? [m[0], m[1], m[2] * 1.35, m[3] * .6, m[4]] : m), t = gsap.timeline();
     // вылет с раскруткой
     t.fromTo(v, { az: -4.4, el: .5, d: D * 2.6, x: 0, y: cy }, { az: -.35, el: .08, d: D, duration: 1.35, ease: 'expo.out' }).add(() => this.caption(o.h, o.p), .55).add(() => snd('slam'), .3)
       .to(v, { az: .1, duration: .75, ease: 'none' })
       // макро: ткань вблизи
-      .add(() => snd('whoosh')).set(v, { az: m1[0], el: m1[1], d: m1[2], x: m1[3], y: m1[4] }).to(v, { az: m1[0] + .5, y: m1[4] + .06, duration: 1.5, ease: 'none' })
-      .add(() => snd('whoosh')).set(v, { az: m2[0], el: m2[1], d: m2[2], x: m2[3], y: m2[4] }).to(v, { az: m2[0] - .45, x: m2[3] + .07, duration: 1.4, ease: 'none' })
+      .add(() => { snd('camera'); snd(k === 'jacket' ? 'zip' : 'swipe'); }).set(v, { az: m1[0], el: m1[1], d: m1[2], x: m1[3], y: m1[4] }).to(v, { az: m1[0] + .5, y: m1[4] + .06, duration: 1.5, ease: 'none' })
+      .add(() => { snd('camera'); snd(k === 'pants' ? 'zip' : 'swipe'); }).set(v, { az: m2[0], el: m2[1], d: m2[2], x: m2[3], y: m2[4] }).to(v, { az: m2[0] - .45, x: m2[3] + .07, duration: 1.4, ease: 'none' })
       // включаем подогрев и крутим
-      .add(() => { snd('rise'); gsap.fromTo(this.giant, { scaleX: 1 }, { scaleX: 1.04, duration: .12, yoyo: true, repeat: 1 }); }).set(v, { az: -.5, el: .05, d: D * .82, x: 0, y: cy }).to(it.u.uHeat, { value: 1, duration: 1.3, ease: 'power2.inOut' }, '<').to(v, { az: Math.PI * 2 - .1, d: D, duration: 3.3, ease: 'power2.inOut' }, '<').to(it.u.uHeat, { value: 0, duration: .5 }, '>-.55').to(v, { az: Math.PI * 2 + .12, duration: .3, ease: 'none' });
-    await t; v.az = 0;
+      .add(() => { snd('camera'); snd('heat'); this.hum.vol(1); setTimeout(() => snd('spin'), 900); gsap.fromTo(this.giant, { scaleX: 1 }, { scaleX: 1.04, duration: .12, yoyo: true, repeat: 1 }); }).set(v, { az: -.5, el: .05, d: D * .82, x: 0, y: cy }).to(it.u.uHeat, { value: 1, duration: 1.3, ease: 'power2.inOut' }, '<').to(v, { az: Math.PI * 2 - .1, d: D, duration: 3.3, ease: 'power2.inOut' }, '<').to(it.u.uHeat, { value: 0, duration: .5 }, '>-.55').to(v, { az: Math.PI * 2 + .12, duration: .3, ease: 'none' });
+    await t; this.hum.vol(0); v.az = 0;
   }
   async all() {
-    this.paint({ bg: 'plum', ink: 'tomato', word: 'Комплект' }); this.capEl.replaceChildren(); snd('slam'); const v = this.v, P = { jacket: [.0, .1, 1.15, 0], hat: [0, .83, .34, .12], pants: [0, -.74, 1.32, -.03] };
+    this.paint({ bg: 'plum', ink: 'tomato', word: 'Комплект' }); this.capEl.replaceChildren(); snd('slam'); setTimeout(() => { snd('heat'); this.hum.vol(1); }, 1000); setTimeout(() => snd('spin'), 2200); const v = this.v, P = { jacket: [.0, .1, 1.15, 0], hat: [0, .83, .34, .12], pants: [0, -.74, 1.32, -.03] };
     for (const k in P) { const { g, u } = this.it[k], [x, y, s, z] = P[k]; g.visible = true; gsap.killTweensOf(g.scale); g.position.set(x, y, z); gsap.fromTo(g.scale, { x: .001, y: .001, z: .001 }, { x: s, y: s, z: s, duration: .6, ease: 'back.out(1.8)' }); gsap.fromTo(u.uHeat, { value: 0 }, { value: 1, delay: 1.1, duration: .9 }); }
     const D = this.fit(2.35, 2.75); await gsap.timeline().fromTo(v, { az: -2.6, el: .15, d: D * 1.7, x: 0, y: -.16 }, { az: .1, d: D, el: .04, duration: 1.5, ease: 'expo.out' }).to(v, { az: Math.PI * 2, d: D * .93, duration: 2.6, ease: 'power1.in' });
   }
-  destroy() { cancelAnimationFrame(this.raf); removeEventListener('resize', this.size); this.s.traverse(o => { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) { for (const k in m) if (m[k]?.isTexture) m[k].dispose(); m.dispose(); } }); this.r.dispose(); this.r.forceContextLoss(); }
+  destroy() { this.hum?.stop(); cancelAnimationFrame(this.raf); removeEventListener('resize', this.size); this.s.traverse(o => { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) { for (const k in m) if (m[k]?.isTexture) m[k].dispose(); m.dispose(); } }); this.r.dispose(); this.r.forceContextLoss(); }
 }

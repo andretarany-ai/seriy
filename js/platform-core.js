@@ -27,7 +27,7 @@ export function makeLevel() {
   ];
   return { g, saws, checks: [{ x: 4, y: 20 }, { x: 45, y: 20 }, { x: 58, y: 9 }, { x: 89, y: 12 }], gift: { x: 113, y: 14 } };
 }
-export const sawPos = (s, t) => [(s.x + (s.ax || 0) * Math.sin(t * s.sp + (s.ph || 0))) * TS, (s.y + (s.ay || 0) * Math.sin((t * s.sp || 0) + (s.ph || 0))) * TS];
+export const sawPos = (s, t) => [(s.x + (s.ax || 0) * Math.sin((t * s.sp || 0) + (s.ph || 0))) * TS, (s.y + (s.ay || 0) * Math.sin((t * s.sp || 0) + (s.ph || 0))) * TS];
 export function newState(L, c = 0) { const k = L.checks[c]; return { x: k.x * TS, y: k.y * TS - PH, vx: 0, vy: 0, on: true, wall: 0, face: 1, co: 0, buf: 0, wh: 0, was: false, t: 0, c, crumb: {}, ev: 0 }; }
 // события кадра: 1 прыжок, 2 приземление, 4 смерть, 8 чекпоинт, 16 финиш
 export function step(L, s, inp) {

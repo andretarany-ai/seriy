@@ -8,13 +8,13 @@ function size() { const d = Math.min(devicePixelRatio, 2); W = innerWidth; H = i
 addEventListener('resize', () => run && size());
 function start() { if (run) return; run = true; size(); last = performance.now(); requestAnimationFrame(loop); }
 export function cannons(n = 90) {
-  start();
+  start(); play('party');
   for (const side of [0, 1]) for (let i = 0; i < n; i++) {
     const a = rnd(-1.45, -.75), v = rnd(.7, 1.75) * Math.max(H, 620);
     conf.push({ x: side ? W + 10 : -10, y: H * rnd(.75, .95), vx: Math.cos(a) * v * (side ? -1 : 1) * .8, vy: Math.sin(a) * v, w: rnd(6, 15), h: rnd(10, 26), r: rnd(0, 6), vr: rnd(-9, 9), t: rnd(0, 6), vt: rnd(5, 14), c: COL[i % COL.length], s: i % 5 === 0, life: rnd(3.5, 6) });
   }
 }
-export function firework(x = rnd(.12, .88) * innerWidth) { start(); rockets.push({ x, y: H, vy: -rnd(.95, 1.25) * H, ty: rnd(.12, .42) * H, c: COL[Math.random() * COL.length | 0] }); }
+export function firework(x = rnd(.12, .88) * innerWidth) { start(); play('launch'); rockets.push({ x, y: H, vy: -rnd(.95, 1.25) * H, ty: rnd(.12, .42) * H, c: COL[Math.random() * COL.length | 0] }); }
 let run_id = 0;
 export async function show(sec = 7) { const id = ++run_id, end = performance.now() + sec * 1000; cannons(); while (id === run_id && performance.now() < end) { firework(); if (Math.random() < .4) firework(); await new Promise(r => setTimeout(r, rnd(280, 620))); } }
 export function clear() { run_id++; conf = []; spk = []; rockets = []; }

@@ -1,6 +1,7 @@
-// Код подарка нигде не лежит: ни в этом файле, ни в репозитории.
-// Он зашифрован (AES-256-GCM) и едет внутри самой ссылки, после знака #.
-// Эта часть адреса не уходит на сервер. Ключ собирается из соли и правильных ответов.
+// Здесь лежит только шифротекст (AES-256-GCM). Случайный 144-битный ключ есть лишь в ссылке
+// Сереги, после знака #: эта часть адреса не уходит на сервер. Плюс нужны правильные ответы.
+// Запасной вариант — ссылка из make.html: в ней едет и сам шифротекст.
+import { GIFT } from './gift.js';
 const te = new TextEncoder(), td = new TextDecoder();
 const b64 = {
   enc: u8 => btoa(String.fromCharCode(...u8)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''),
@@ -19,6 +20,7 @@ export async function seal(text, answers) {
   return b64.enc(out);
 }
 export async function open(token, answers) {
+  if (token.length < 40) { answers = [...answers, token]; token = GIFT; }
   try {
     const raw = b64.dec(token);
     const { key, iv } = await derive(answers, raw.slice(0, 12));
@@ -29,7 +31,7 @@ const KEY = 'seriy-gift';
 export function token() {
   const h = location.hash.slice(1);
   try {
-    if (h.length > 30) localStorage.setItem(KEY, h);
-    return h.length > 30 ? h : localStorage.getItem(KEY);
+    if (h.length > 20) localStorage.setItem(KEY, h);
+    return h.length > 20 ? h : localStorage.getItem(KEY);
   } catch { return h || null; }
 }

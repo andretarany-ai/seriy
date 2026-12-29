@@ -16,7 +16,9 @@ $('#mute').onclick = e => { const m = e.currentTarget.getAttribute('aria-pressed
 
 /* ——— 1. поздравление ——— */
 async function hello() {
-  await say({ text: 'Серега,', tall: true, in: 'slam', bg: 'blue', ink: 'lemon', wipe: 'cut', hold: 650 });
+  // браузеры не дают звук до первого касания, поэтому начинаем с него
+  await ask({ text: 'Серега, тебе подарок', font: 's', in: 'weight', bg: 'plum', ink: 'pink', wipe: 'cut', fill: .7, buttons: ['Открыть'] });
+  await say({ text: 'Серега,', tall: true, in: 'slam', bg: 'blue', ink: 'lemon', wipe: 'iris', hold: 650 });
   await say({ text: 'с днем рождения тебя!', in: 'weight', bg: 'lemon', ink: 'blue', wipe: 'slash', hold: 900 });
   await say({ text: 'Мы желаем тебе', in: 'roll', mask: true, bg: 'ice', ink: 'blue', wipe: 'up', hold: 350 });
   await say({ text: 'счастья,', tall: true, in: 'flip', bg: 'tomato', ink: 'lemon', wipe: 'left', hold: 420 });
@@ -96,6 +98,7 @@ async function age() {
   let win; const p = new Promise(r => win = r);
   const f = document.createElement('form'), note = document.createElement('p'); f.className = 'askrow'; f.noValidate = true; note.className = 'note'; note.setAttribute('role', 'status');
   f.innerHTML = '<input inputmode="numeric" maxlength="3" autocomplete="off" aria-label="Сколько тебе лет" placeholder="?">'; const ok = button('Ответить'); ok.type = 'submit'; f.append(ok);
+  f.firstChild.addEventListener('input', () => play('key'));
   f.onsubmit = async e => { e.preventDefault(); const i = f.firstChild; if (i.value.trim() === '28') { i.blur(); answers[1] = '28'; keep(); play('good'); await wait(250); win(); } else { miss(note, b); i.select(); } };
   const b = await say({ text: 'Последний вопрос: сколько тебе уже лет?', font: 's', in: 'flip', bg: 'lemon', ink: 'blue', wipe: 'slash', actions: [f, note], fill: .7 });
   await p;
@@ -107,6 +110,7 @@ async function congrats() {
   play('fanfare'); party.show(8); await done; party.clear();
   const show = await loading(() => preload.prize(), () => preload.pv, { text: 'Распаковываем', bg: 'lemon', ink: 'blue', wipe: 'up' });
   const b = panel({ bg: 'blue', ink: 'lemon', wipe: 'slash' }); if (DEV) window.__dev.show = show; await show.play(b); show.destroy();
+  setTimeout(() => play('joke'), 250);
   await say({ text: 'Шутка', tall: true, in: 'slam', bg: 'tomato', ink: 'lemon', wipe: 'cut', hold: 1500 });
   await tired();
 }
@@ -117,7 +121,7 @@ async function tired() {
     const r = btn.getBoundingClientRect();
     if (btn.style.position !== 'fixed') { btn.parentElement.style.minHeight = r.height + 'px'; Object.assign(btn.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', margin: 0, zIndex: 4, background: 'var(--tomato)', color: 'var(--lemon)' }); b.append(btn); }
     let x, y, i = 0; do { x = gsap.utils.random(14, innerWidth - r.width - 14); y = gsap.utils.random(64, innerHeight - r.height - 20); } while (i++ < 60 && Math.hypot(x - r.left, y - r.top) < Math.min(innerWidth, innerHeight) * .42);
-    play('jump'); return gsap.timeline().to(btn, { left: x, duration: .42, ease: 'power1.inOut' }).to(btn, { keyframes: { top: [r.top, Math.max(10, Math.min(r.top, y) - 110), y] }, duration: .42, ease: 'none' }, 0).fromTo(btn, { rotate: 0 }, { rotate: 360 * (n % 2 ? 1 : -1), duration: .42 }, 0);
+    play('boing'); return gsap.timeline().to(btn, { left: x, duration: .42, ease: 'power1.inOut' }).to(btn, { keyframes: { top: [r.top, Math.max(10, Math.min(r.top, y) - 110), y] }, duration: .42, ease: 'none' }, 0).fromTo(btn, { rotate: 0 }, { rotate: 360 * (n % 2 ? 1 : -1), duration: .42 }, 0);
   };
   btn.onclick = async () => { if (btn.dataset.busy) return; btn.dataset.busy = 1; n++; await hop(); if (n >= 3) win(); else delete btn.dataset.busy; };
   await p;
@@ -132,7 +136,7 @@ async function final() {
   const out = b.querySelector('output'), card = b.querySelector('.card'), on = b.querySelector('.on');
   if (code) {
     out.textContent = code; const c = button('Скопировать'); on.after(c);
-    c.onclick = async () => { try { await navigator.clipboard.writeText(code); c.textContent = 'Скопировано'; } catch { getSelection().selectAllChildren(out); c.textContent = 'Выделено'; } };
+    c.onclick = async () => { play('coin'); try { await navigator.clipboard.writeText(code); c.textContent = 'Скопировано'; } catch { getSelection().selectAllChildren(out); c.textContent = 'Выделено'; } };
   } else { out.className = 'msg'; out.textContent = 'Код спрятан в ссылке, которую тебе прислали. Открой сайт именно по ней, целиком, и он появится здесь.'; on.remove(); addEventListener('hashchange', () => location.reload(), { once: true }); }
   const wire = () => { // рамка — та самая нить подогрева
     const w = card.clientWidth, h = card.clientHeight, a = Math.max(9, Math.min(w, h) * .034), P = [];
@@ -144,7 +148,7 @@ async function final() {
   wire(); addEventListener('resize', wire);
   play('fanfare'); party.show(5);
   const paths = card.querySelectorAll('path');
-  gsap.timeline({ delay: .3 }).from(b.querySelector('h1'), { scale: 2.6, opacity: 0, duration: .4, ease: 'power4.in' })
+  gsap.timeline({ delay: .3 }).from(b.querySelector('h1'), { scale: 2.6, opacity: 0, duration: .4, ease: 'power4.in', onComplete: () => { play('slam'); play('wire'); } })
     .fromTo(paths, { strokeDasharray: i => paths[i].getTotalLength() + ' 99999', strokeDashoffset: i => paths[i].getTotalLength() }, { strokeDashoffset: 0, duration: 1.5, ease: 'power2.inOut', stagger: .12, onComplete: () => paths.forEach(e => e.removeAttribute('style')) })
     .from(card.querySelectorAll('.lead,output,.btn'), { yPercent: 60, opacity: 0, duration: .5, ease: 'back.out(2)', stagger: .12 }, '-=.6')
     .from(b.querySelector('.ps'), { opacity: 0, y: 20, duration: .6 }, '-=.1')

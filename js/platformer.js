@@ -1,6 +1,6 @@
 // Платформер в духе Super Meat Boy: пиксельный мир в низком разрешении, голова Сереги — поверх.
 import { TS, W, H, STEP, PW, PH, makeLevel, newState, step, sawPos } from './platform-core.js';
-import { play as snd } from './audio.js';
+import { play as snd, loop } from './audio.js';
 const TOUCH = matchMedia('(pointer: coarse)').matches, gsap = window.gsap;
 const UP = 14, DN = 18; // запас рядов сверху и снизу для высоких экранов
 const C = { sky: ['#1a0833', '#2a0d4a', '#471461', '#7a1f6b', '#b8345f', '#ff6a45', '#ffae3d'], ink: '#14062a', b0: '#241046', b1: '#321a5c', b2: '#452a78', edge: '#6a4aa8', snow: '#eaf1ff', snow2: '#a9bdf0', red: '#ff4320', red2: '#b01f1a', lemon: '#ffd21f' };
@@ -71,7 +71,8 @@ export async function create(root) {
     for (const e of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) root.addEventListener(e, T, { passive: false });
   }
 
-  let s = newState(L), acc = 0, last = performance.now(), raf, dead = 0, done, won = 0, run = 0, sq = 0, shakeT = 0, T0 = 0, trail = 0; const cam = { x: 0, y: 0 }, parts = [], snow = Array.from({ length: 70 }, () => ({ x: Math.random(), y: Math.random(), z: .4 + Math.random() }));
+  let s = newState(L), acc = 0, last = performance.now(), raf, dead = 0, done, won = 0, run = 0, stepN = 0, scr = 0, crN = 0, sq = 0, shakeT = 0, T0 = 0, trail = 0; const cam = { x: 0, y: 0 }, parts = [], snow = Array.from({ length: 70 }, () => ({ x: Math.random(), y: Math.random(), z: .4 + Math.random() }));
+  const wind = loop('wind'), whir = loop('saw', 0);
   const boom = (x, y, n, cols, v = 150) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.3, k = Math.random() * v; parts.push({ x, y, vx: Math.cos(a) * k, vy: Math.sin(a) * k - 50, l: .3 + Math.random() * .6, c: cols[i % cols.length], s: 1 + Math.random() * 2.6 | 0 }); } };
   const stain = (x, y, vert) => { const Y = y + UP * TS; tg.globalCompositeOperation = 'source-atop'; for (let i = 0; i < 5; i++) { const o = Math.random() * 10 - 5 | 0, d = Math.random() * Math.random() * 6 | 0; px(tg, Math.random() < .6 ? C.red : C.red2, (vert ? x + (vert > 0 ? d : -d - 1) : x + o) | 0, (vert ? Y + o : Y + d - 1) | 0, vert ? 1 : 2, vert ? 2 : 1); } tg.globalCompositeOperation = 'source-over'; };
   const focus = () => [s.x + PW / 2 + s.face * VW * .07 - VW / 2, s.y - VH * (TOUCH && VH > VW ? .44 : .55)];
@@ -80,17 +81,18 @@ export async function create(root) {
 
   function tick() {
     if (won) { won += STEP; s.t += STEP; return; }
-    if (dead > 0) { dead -= STEP; s.t += STEP; if (dead <= 0) { const t = s.t, c = s.c; s = newState(L, c); s.t = t; s.was = true; boom(s.x + 5, s.y + 10, 12, [C.snow, C.lemon], 80); } return; }
-    step(L, s, inp); if (s.ev & 1) { snd('jump'); sq = -.28; boom(s.x + 5, s.y + PH, 5, [C.snow, C.snow2], 60); } if (s.ev & 2) { snd('land'); sq = .3; boom(s.x + 5, s.y + PH, 7, [C.snow, C.snow2], 70); stain(s.x + 5, s.y + PH, 0); }
+    if (dead > 0) { dead -= STEP; s.t += STEP; if (dead <= 0) { const t = s.t, c = s.c; s = newState(L, c); s.t = t; snd('spawn'); s.was = true; boom(s.x + 5, s.y + 10, 12, [C.snow, C.lemon], 80); } return; }
+    step(L, s, inp); if (s.ev & 1) { snd(s.wh > 0 ? 'walljump' : 'jump'); sq = -.28; boom(s.x + 5, s.y + PH, 5, [C.snow, C.snow2], 60); } if (s.ev & 2) { snd('land'); sq = .3; boom(s.x + 5, s.y + PH, 7, [C.snow, C.snow2], 70); stain(s.x + 5, s.y + PH, 0); }
     if (s.ev & 8) { snd('check'); boom(s.x + 5, s.y, 16, [C.lemon, C.red], 120); }
     if (s.ev & 4) { snd('die'); dead = .42; shakeT = .25; boom(s.x + 5, s.y + 10, 46, [C.red, C.red, C.lemon, C.snow], 230); }
-    if (s.ev & 16) { won = .001; snd('good'); boom(L.gift.x * TS, L.gift.y * TS - 14, 60, [C.lemon, C.red, C.snow, '#ff9fd0'], 260); setTimeout(finish, 1300); }
+    if (s.ev & 16) { won = .001; snd('gift'); whir.vol(0); boom(L.gift.x * TS, L.gift.y * TS - 14, 60, [C.lemon, C.red, C.snow, '#ff9fd0'], 260); setTimeout(finish, 1300); }
     if ((trail += STEP) > .035) { trail = 0; if (s.on && Math.abs(s.vx) > 30) stain(s.x + 5, s.y + PH, 0); else if (s.wall) { stain(s.wall > 0 ? s.x + PW : s.x, s.y + 12, s.wall); if (s.vy > 0) boom(s.wall > 0 ? s.x + PW : s.x, s.y + 6, 1, [C.snow], 40); } }
-    run += Math.abs(s.vx) * STEP * .085; sq *= 1 - STEP * 11;
+    run += Math.abs(s.vx) * STEP * .085; if (s.on && (run / 2 | 0) !== stepN) { stepN = run / 2 | 0; snd('step'); } if (s.wall && s.vy > 40 && (scr += STEP) > .06) { scr = 0; snd('scrape'); } const cr = Object.keys(s.crumb).length; if (cr > crN) snd('crumble'); crN = cr; sq *= 1 - STEP * 11;
   }
   function finish() { const f = document.createElement('div'); f.style.cssText = 'position:absolute;inset:0;background:var(--plum);opacity:0'; root.append(f); gsap.to(f, { opacity: 1, duration: 2, ease: 'sine.inOut', onComplete: () => done?.() }); }
   function frame(now) {
     raf = requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000); last = now; T0 += dt; acc += dt; while (acc >= STEP) { acc -= STEP; tick(); } if (moved && hint.style.opacity !== '0') hint.style.opacity = 0;
+    if (!won) { let m = 1e9; for (const w of L.saws) { const [x, y] = sawPos(w, s.t); m = Math.min(m, Math.hypot(x - s.x, y - s.y) - w.r); } whir.vol(Math.round(Math.max(0, 1 - m / 110) ** 2 * 20) / 20 * .5); }
     const [fx, fy] = focus(), k = 1 - Math.exp(-dt * 7); cam.x += (fx - cam.x) * k; cam.y += (fy - cam.y) * k; clampCam(); shakeT = Math.max(0, shakeT - dt); const sh = shakeT * 22, X = Math.round(cam.x + (Math.random() - .5) * sh), Y = Math.round(cam.y + (Math.random() - .5) * sh);
     g.drawImage(sky, 0, 0); const hz = VH * .86 - (cam.y) * .1 | 0; for (const [c, p, o] of [[far, .12, 0], [mid, .3, 22]]) { const w = c.width; for (let x = -((X * p | 0) % w); x < VW; x += w) g.drawImage(c, x, hz - c.height + o); px(g, c === far ? '#5e1a63' : '#33104f', 0, hz + o, VW, VH); }
     for (const w of L.saws) { const [x, y] = sawPos(w, s.t); const f = saws[w.r][(s.t * 26 | 0) % 6]; const q = f.width >> 1; if (w.ax) px(g, C.ink, (w.x - w.ax) * TS - X | 0, w.y * TS - Y - 1, w.ax * 2 * TS, 2); if (w.ay) { const x0 = w.x * TS - X | 0; px(g, C.ink, x0 - 1, (w.y - w.ay) * TS - Y | 0, 2, w.ay * 2 * TS); } if (x - X > -40 && x - X < VW + 40) g.drawImage(f, Math.round(x - X) - q, Math.round(y - Y) - q); }
@@ -107,6 +109,6 @@ export async function create(root) {
   raf = requestAnimationFrame(frame);
   return {
     play: () => new Promise(r => done = r), get state() { return s; }, set state(v) { s = v; }, inp, L,
-    destroy() { cancelAnimationFrame(raf); removeEventListener('resize', size); removeEventListener('keydown', kd); removeEventListener('keyup', ku); removeEventListener('blur', blur); root.replaceWith(root.cloneNode(false)); },
+    destroy() { wind.stop(); whir.stop(); cancelAnimationFrame(raf); removeEventListener('resize', size); removeEventListener('keydown', kd); removeEventListener('keyup', ku); removeEventListener('blur', blur); root.replaceWith(root.cloneNode(false)); },
   };
 }

@@ -53,8 +53,8 @@ function build(el, o, h) {
 export const IN = {
   slam(b, q) { play('slam'); return gsap.timeline().fromTo(q('.line'), { scale: 3.4, opacity: 0 }, { scale: 1, opacity: 1, duration: .34, ease: 'power4.in', stagger: .12 }).add(() => shake(b, 16)); },
   roll(b, q) { play('whoosh'); return gsap.timeline().fromTo(q('.ch'), { yPercent: 125, rotate: 14 }, { yPercent: 0, rotate: 0, duration: .62, ease: 'expo.out', stagger: { amount: .42 } }); },
-  weight(b, q) { play('whoosh'); return gsap.timeline().fromTo(q('.ch'), { fontVariationSettings: '"wght" 200', opacity: 0, y: '.35em' }, { fontVariationSettings: '"wght" 900', opacity: 1, y: 0, duration: .75, ease: 'back.out(1.6)', stagger: { amount: .4 } }); },
-  slide(b, q) { play('whoosh'); return gsap.timeline().fromTo(q('.line'), { xPercent: i => i % 2 ? 115 : -115, skewX: i => i % 2 ? 24 : -24 }, { xPercent: 0, skewX: 0, duration: .7, ease: 'expo.out', stagger: .07 }); },
+  weight(b, q) { play('swell'); return gsap.timeline().fromTo(q('.ch'), { fontVariationSettings: '"wght" 200', opacity: 0, y: '.35em' }, { fontVariationSettings: '"wght" 900', opacity: 1, y: 0, duration: .75, ease: 'back.out(1.6)', stagger: { amount: .4 } }); },
+  slide(b, q) { play('slide'); return gsap.timeline().fromTo(q('.line'), { xPercent: i => i % 2 ? 115 : -115, skewX: i => i % 2 ? 24 : -24 }, { xPercent: 0, skewX: 0, duration: .7, ease: 'expo.out', stagger: .07 }); },
   rise(b, q) { play('rise'); return gsap.timeline().fromTo(q('.line'), { scaleY: 0, transformOrigin: '50% 100%' }, { scaleY: 1, duration: 1.15, ease: 'elastic.out(1,.38)', stagger: { each: .1, from: 'end' } }); },
   heart(b, q) {
     const d = deco(b); for (let i = 0; i < 3; i++) d.append(document.createElement('i'));
@@ -74,9 +74,9 @@ export const IN = {
       .fromTo(q('.ch'), { x: () => rnd(-innerWidth, innerWidth) * .6, y: () => rnd(-innerHeight, innerHeight) * .6, scale: 0, rotate: () => rnd(-200, 200) }, { x: 0, y: 0, scale: 1, rotate: 0, duration: .95, ease: 'expo.out', stagger: { amount: .35, from: 'random' } }, 0)
       .to(d.children, { scale: .45, duration: .4, yoyo: true, repeat: 3, stagger: { amount: .5, from: 'random' } }, .9);
   },
-  tumble(b, q) { play('slam'); return gsap.timeline().fromTo(q('.word'), { y: () => -innerHeight, rotate: () => rnd(-50, 50) }, { y: 0, rotate: 0, duration: .85, ease: 'bounce.out', stagger: .05 }); },
+  tumble(b, q) { play('tumble'); return gsap.timeline().fromTo(q('.word'), { y: () => -innerHeight, rotate: () => rnd(-50, 50) }, { y: 0, rotate: 0, duration: .85, ease: 'bounce.out', stagger: .05 }); },
   type(b, q) { const c = q('.ch'); return gsap.timeline().fromTo(c, { opacity: 0, scale: 1.7 }, { opacity: 1, scale: 1, duration: .16, ease: 'power3.out', stagger: { each: Math.min(.045, 1.3 / c.length), onStart: () => Math.random() < .5 && play('tick') } }); },
-  flip(b, q) { play('whoosh'); gsap.set(q('.line'), { transformPerspective: 900 }); return gsap.timeline().fromTo(q('.line'), { rotateX: -95, transformOrigin: '50% 0%', opacity: 0 }, { rotateX: 0, opacity: 1, duration: .8, ease: 'back.out(1.7)', stagger: .09 }); },
+  flip(b, q) { play('flip'); gsap.set(q('.line'), { transformPerspective: 900 }); return gsap.timeline().fromTo(q('.line'), { rotateX: -95, transformOrigin: '50% 0%', opacity: 0 }, { rotateX: 0, opacity: 1, duration: .8, ease: 'back.out(1.7)', stagger: .09 }); },
 };
 export function shake(el, n = 12) { if (calm) return; gsap.fromTo(el, { x: 0 }, { keyframes: { x: [n, -n, n * .7, -n * .5, n * .2, 0], y: [-n * .6, n * .5, -n * .4, n * .2, 0, 0] }, duration: .36, ease: 'none', clearProps: 'x,y' }); }
 function deco(b) { const d = document.createElement('div'); d.className = 'deco'; b.prepend(d); return d; }
@@ -91,11 +91,12 @@ export function panel(o = {}) { // новая плашка поверх стар
   const old = current; current = b; stage.append(b); stage.classList.remove('pass');
   const gone = () => { old?.remove(); }; const w = WIPE[o.wipe || 'up'];
   if (old) { old.inert = true; old.dispatchEvent(new Event('gone')); }
+  if (old && w) play('swipe');
   if (!old || !w || calm) gone(); else gsap.fromTo(b, { clipPath: w[0] }, { clipPath: w[1], duration: .5, ease: 'expo.inOut', onComplete() { b.style.clipPath = ''; gone(); } });
   return b;
 }
 export async function drop(fade = .5) { const b = current; current = null; if (!b) return; stage.classList.add('pass'); b.dispatchEvent(new Event('gone')); await gsap.to(b, { opacity: 0, duration: fade }); b.remove(); }
-export function button(label, cls = '') { const e = document.createElement('button'); e.type = 'button'; e.className = 'btn ' + cls; e.textContent = label; e.addEventListener('pointerdown', () => play('tap')); return e; }
+export function button(label, cls = '') { const e = document.createElement('button'); e.type = 'button'; e.className = 'btn ' + cls; e.textContent = label; e.addEventListener('pointerdown', () => play('tap')); e.addEventListener('pointerenter', v => v.pointerType === 'mouse' && play('hover')); return e; }
 
 /** Показать фразу. Без кнопок — ждёт и листает сама (тап ускоряет). С actions — возвращает плашку. */
 export async function say(o) {
@@ -107,7 +108,7 @@ export async function say(o) {
   const re = () => { tl.progress(1); build(block, o, room()); }; addEventListener('resize', re);
   b.addEventListener('gone', () => removeEventListener('resize', re));
   const tl = IN[o.in || 'roll'](b, q); if (o.wipe !== 'cut') tl.delay(.16);
-  if (acts) tl.fromTo(acts.children, { scale: 0, opacity: 0 }, { scale: 1, opacity: 1, duration: .5, ease: 'back.out(2)', stagger: .08, clearProps: 'transform,opacity' }, '>-.25');
+  if (acts) tl.fromTo(acts.children, { scale: 0, opacity: 0 }, { scale: 1, opacity: 1, duration: .5, ease: 'back.out(2)', stagger: { each: .08, onStart: () => play('pop') }, clearProps: 'transform,opacity' }, '>-.25');
   if (calm) tl.progress(1);
   if (acts) return b;
   const hold = (o.hold ?? 700 + o.text.length * 34) * READ + 300;
@@ -126,7 +127,7 @@ export async function ask(o) {
   await say({ ...o, actions: [row] }); return p;
 }
 export function loader(o) {
-  const b = panel({ ...o, cls: 'load' }); b.innerHTML = '<div class="num">0</div><p></p>'; b.lastChild.textContent = o.text; const n = b.firstChild; const s = { v: 0 };
-  const set = v => gsap.to(s, { v: Math.max(s.v, v * 100), duration: .35, overwrite: true, onUpdate() { n.textContent = Math.round(s.v); n.style.fontVariationSettings = `"wght" ${200 + s.v * 7}`; } });
-  set(.02); return { set, done: () => set(1).then(() => new Promise(r => setTimeout(r, 200))), fail(retry) { n.textContent = 'Упс'; n.style.fontSize = 'min(22vw,30vh)'; b.lastChild.textContent = 'Не загрузилось. Проверь интернет.'; const x = button('Ещё раз'); x.onclick = retry; b.append(x); } };
+  const b = panel({ ...o, cls: 'load' }); b.innerHTML = '<div class="num">0</div><p></p>'; b.lastChild.textContent = o.text; const n = b.firstChild; const s = { v: 0 }; let heard = 0;
+  const set = v => gsap.to(s, { v: Math.max(s.v, v * 100), duration: .35, overwrite: true, onUpdate() { n.textContent = Math.round(s.v); if (s.v - heard > 4) { heard = s.v; play('load', s.v / 100); } n.style.fontVariationSettings = `"wght" ${200 + s.v * 7}`; } });
+  set(.02); return { set, done: () => set(1).then(() => play('coin')).then(() => new Promise(r => setTimeout(r, 200))), fail(retry) { n.textContent = 'Упс'; n.style.fontSize = 'min(22vw,30vh)'; b.lastChild.textContent = 'Не загрузилось. Проверь интернет.'; const x = button('Ещё раз'); x.onclick = retry; b.append(x); } };
 }
