@@ -30,8 +30,10 @@ function layout(text, w, h, f, ratio) {
   }
   return top.lines;
 }
+const SIZE = .85, READ = 1.4; // общий размер текста и множитель времени на чтение
 function build(el, o, h) {
-  const f = FONT[o.font || 'u'], w = Math.min(innerWidth * (innerWidth < innerHeight ? .9 : .86), 1700);
+  h *= SIZE;
+  const f = FONT[o.font || 'u'], w = Math.min(innerWidth * (innerWidth < innerHeight ? .9 : .86), 1700) * SIZE;
   el.replaceChildren(); el.setAttribute('role', 'heading'); el.setAttribute('aria-level', '1'); el.setAttribute('aria-label', o.text);
   for (const l of layout(o.text, w, h, f, o.ratio || 1.9)) {
     const ln = document.createElement('span'); ln.className = 'line' + (o.mask ? ' mask' : ''); ln.style.fontSize = l.s.toFixed(1) + 'px'; ln.setAttribute('aria-hidden', 'true');
@@ -108,7 +110,7 @@ export async function say(o) {
   if (acts) tl.fromTo(acts.children, { scale: 0, opacity: 0 }, { scale: 1, opacity: 1, duration: .5, ease: 'back.out(2)', stagger: .08, clearProps: 'transform,opacity' }, '>-.25');
   if (calm) tl.progress(1);
   if (acts) return b;
-  const hold = o.hold ?? 700 + o.text.length * 34;
+  const hold = (o.hold ?? 700 + o.text.length * 34) * READ + 300;
   await new Promise(res => {
     const t0 = performance.now(); let t; const done = () => { clearTimeout(t); removeEventListener('pointerdown', tap); removeEventListener('keydown', tap); res(); };
     const tap = e => { if (e.target.closest?.('#mute') || performance.now() - t0 < 350) return; done(); };
